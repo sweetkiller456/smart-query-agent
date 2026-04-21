@@ -1,0 +1,37 @@
+# 依赖
+node_modules/
+
+# 构建产物
+dist/
+server/*.js
+server/*.d.ts
+vite.config.js
+vite.config.d.ts
+
+# 数据库文件（自动生成）
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# 环境变量（含真实 Key，绝不提交）
+.env
+
+# PM2 日志
+logs/
+
+# 本地 PM2 配置（包含绝对路径和 API Key）
+ecosystem.config.cjs
+
+# TypeScript 增量编译缓存
+*.tsbuildinfo
+
+# 临时日志文件
+*.log
+build.log
+build-result.log
+server-test.log
+
+# 系统文件
+.DS_Store
+Thumbs.db
