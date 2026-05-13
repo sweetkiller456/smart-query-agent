@@ -29,6 +29,7 @@ ecosystem.config.cjs
 # 临时日志文件
 *.log
 build.log
+build-output.txt
 build-result.log
 server-test.log
 

@@ -1,7 +1,9 @@
 import { Button, Tooltip } from 'tdesign-react';
 import { AddIcon, DeleteIcon } from 'tdesign-icons-react';
+import { LayoutDashboard, MessageSquare } from 'lucide-react';
 import { APP_CONFIG } from '../config';
 import { Session } from '../types';
+import { useNavigate, useLocation } from 'react-router-dom';
 
 interface SidebarProps {
   sessions: Session[];
@@ -20,6 +22,10 @@ export function Sidebar({
   onSelectSession,
   onDeleteSession,
 }: SidebarProps) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const isDashboard = location.pathname === '/';
+
   return (
     <aside
       className="flex flex-col flex-shrink-0 transition-all duration-300 overflow-hidden"
@@ -46,15 +52,51 @@ export function Sidebar({
         </div>
       </div>
 
-      {/* 新对话按钮 */}
-      <div className="p-3">
+      {/* 导航按钮 */}
+      <div className="px-3 space-y-1">
+        {/* 数据看板 */}
+        <div
+          className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg cursor-pointer transition-colors duration-200"
+          style={{
+            backgroundColor: isDashboard
+              ? 'var(--td-brand-color-light)'
+              : 'transparent',
+            color: isDashboard
+              ? 'var(--td-brand-color)'
+              : 'var(--td-text-color-secondary)',
+          }}
+          onClick={() => navigate('/')}
+          onMouseEnter={(e) => {
+            if (!isDashboard) {
+              e.currentTarget.style.backgroundColor = 'var(--td-bg-color-component-hover)';
+            }
+          }}
+          onMouseLeave={(e) => {
+            if (!isDashboard) {
+              e.currentTarget.style.backgroundColor = 'transparent';
+            }
+          }}
+        >
+          <LayoutDashboard size={16} />
+          <span className="text-sm font-medium">数据看板</span>
+        </div>
+
+        {/* 新对话按钮 */}
         <Button
-          icon={<AddIcon />}
+          icon={<MessageSquare size={16} />}
           onClick={onNewChat}
           block
-          variant="outline"
+          variant={isDashboard ? 'outline' : 'base'}
+          style={isDashboard ? {} : {
+            backgroundColor: 'var(--td-brand-color)',
+            borderColor: 'var(--td-brand-color)',
+            color: '#fff',
+          }}
         >
-          新对话
+          <span className="flex items-center gap-2">
+            <AddIcon />
+            新对话
+          </span>
         </Button>
       </div>
 

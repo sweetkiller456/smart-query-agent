@@ -10,11 +10,13 @@ import { useChat } from './hooks/useChat';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
 import { ChatPage } from './pages/ChatPage';
+import { DashboardPage } from './pages/DashboardPage';
 
 function App() {
   return (
     <Routes>
       <Route path="/" element={<AppContent />} />
+      <Route path="/chat" element={<AppContent />} />
       <Route path="/chat/:sessionId" element={<AppContent />} />
     </Routes>
   );
@@ -24,6 +26,8 @@ function AppContent() {
   const navigate = useNavigate();
   const { sessionId: urlSessionId } = useParams<{ sessionId: string }>();
   const location = useLocation();
+
+  const isChatPage = location.pathname === '/chat' || location.pathname.startsWith('/chat/');
 
   const { theme, toggleTheme } = useTheme();
   const {
@@ -104,7 +108,7 @@ function AppContent() {
 
   const handleNewChat = useCallback(() => {
     setCurrentSessionId(null);
-    navigate('/');
+    navigate('/chat');
   }, [navigate, setCurrentSessionId]);
 
   const handleSelectSession = useCallback((sessionId: string) => {
@@ -140,17 +144,21 @@ function AppContent() {
           onToggleTheme={toggleTheme}
         />
 
-        <ChatPage
-          currentSession={currentSession}
-          models={models}
-          selectedModel={selectedModel}
-          isLoading={isLoading}
-          inputValue={inputValue}
-          onSendMessage={sendMessage}
-          onStop={handleStop}
-          onInputChange={setInputValue}
-          onModelChange={updateCurrentSessionModel}
-        />
+        {isChatPage ? (
+          <ChatPage
+            currentSession={currentSession}
+            models={models}
+            selectedModel={selectedModel}
+            isLoading={isLoading}
+            inputValue={inputValue}
+            onSendMessage={sendMessage}
+            onStop={handleStop}
+            onInputChange={setInputValue}
+            onModelChange={updateCurrentSessionModel}
+          />
+        ) : (
+          <DashboardPage />
+        )}
       </main>
     </div>
   );

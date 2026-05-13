@@ -18,7 +18,7 @@ if (!fs.existsSync(dataDir)) {
 // 创建只读连接供查询使用
 let db: Database.Database | null = null;
 
-function getDb(): Database.Database {
+function getDbInstance(): Database.Database {
   if (!db) {
     db = new Database(dbPath, { readonly: true });
     db.pragma('journal_mode = WAL');
@@ -79,6 +79,7 @@ export function initBusinessDatabase(): void {
       stock INTEGER DEFAULT 0,
       status TEXT DEFAULT '在售',
       supplier TEXT,
+      supplier_id INTEGER,
       created_at TEXT DEFAULT (datetime('now'))
     );
 
@@ -91,7 +92,36 @@ export function initBusinessDatabase(): void {
       phone TEXT,
       address TEXT,
       level TEXT DEFAULT '普通',
+      industry TEXT,
       created_at TEXT DEFAULT (datetime('now'))
+    );
+
+    -- 供应商表
+    CREATE TABLE IF NOT EXISTS suppliers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      contact TEXT,
+      phone TEXT,
+      city TEXT,
+      category TEXT,
+      cooperation_start TEXT,
+      rating INTEGER DEFAULT 3,
+      status TEXT DEFAULT '合作中'
+    );
+
+    -- 客户合同表
+    CREATE TABLE IF NOT EXISTS contracts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      customer_id INTEGER NOT NULL,
+      contract_no TEXT NOT NULL,
+      amount REAL,
+      start_date TEXT,
+      end_date TEXT,
+      status TEXT DEFAULT '执行中',
+      sign_employee_id INTEGER,
+      created_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (customer_id) REFERENCES customers(id),
+      FOREIGN KEY (sign_employee_id) REFERENCES employees(id)
     );
 
     -- 订单表
@@ -120,6 +150,60 @@ export function initBusinessDatabase(): void {
       FOREIGN KEY (product_id) REFERENCES products(id)
     );
 
+    -- 考勤记录表
+    CREATE TABLE IF NOT EXISTS attendance (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      employee_id INTEGER NOT NULL,
+      date TEXT NOT NULL,
+      check_in TEXT,
+      check_out TEXT,
+      status TEXT DEFAULT '正常',
+      work_hours REAL,
+      FOREIGN KEY (employee_id) REFERENCES employees(id)
+    );
+
+    -- 绩效考核表
+    CREATE TABLE IF NOT EXISTS performance (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      employee_id INTEGER NOT NULL,
+      period TEXT NOT NULL,
+      kpi_score REAL,
+      rating TEXT,
+      bonus REAL DEFAULT 0,
+      review_by INTEGER,
+      comment TEXT,
+      FOREIGN KEY (employee_id) REFERENCES employees(id),
+      FOREIGN KEY (review_by) REFERENCES employees(id)
+    );
+
+    -- 请假记录表
+    CREATE TABLE IF NOT EXISTS leave_requests (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      employee_id INTEGER NOT NULL,
+      type TEXT NOT NULL,
+      start_date TEXT NOT NULL,
+      end_date TEXT NOT NULL,
+      days REAL NOT NULL,
+      reason TEXT,
+      status TEXT DEFAULT '待审批',
+      approved_by INTEGER,
+      created_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (employee_id) REFERENCES employees(id),
+      FOREIGN KEY (approved_by) REFERENCES employees(id)
+    );
+
+    -- 库存流水表
+    CREATE TABLE IF NOT EXISTS inventory_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      product_id INTEGER NOT NULL,
+      type TEXT NOT NULL,
+      quantity INTEGER NOT NULL,
+      reference TEXT,
+      operator TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (product_id) REFERENCES products(id)
+    );
+
     -- 创建索引
     CREATE INDEX IF NOT EXISTS idx_employees_dept ON employees(department_id);
     CREATE INDEX IF NOT EXISTS idx_orders_customer ON orders(customer_id);
@@ -129,6 +213,14 @@ export function initBusinessDatabase(): void {
     CREATE INDEX IF NOT EXISTS idx_products_category ON products(category);
     CREATE INDEX IF NOT EXISTS idx_orders_date ON orders(order_date);
     CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
+    CREATE INDEX IF NOT EXISTS idx_attendance_emp_date ON attendance(employee_id, date);
+    CREATE INDEX IF NOT EXISTS idx_performance_emp ON performance(employee_id);
+    CREATE INDEX IF NOT EXISTS idx_performance_period ON performance(period);
+    CREATE INDEX IF NOT EXISTS idx_leave_emp ON leave_requests(employee_id);
+    CREATE INDEX IF NOT EXISTS idx_contracts_customer ON contracts(customer_id);
+    CREATE INDEX IF NOT EXISTS idx_inventory_product ON inventory_logs(product_id);
+    CREATE INDEX IF NOT EXISTS idx_products_supplier ON products(supplier_id);
+    CREATE INDEX IF NOT EXISTS idx_customers_level ON customers(level);
   `);
 
   // ===== 填充演示数据 =====
@@ -370,9 +462,17 @@ export function getSchemaDescription(): string {
 }
 
 /**
+ * 获取数据库连接实例（供 Dashboard 等直接查询使用）
+ */
+export function getDb(): Database.Database {
+  return getDbInstance();
+}
+
+/**
  * 执行只读 SQL 查询
  * 安全措施：仅允许 SELECT，限制返回行数
  */
+
 export function executeQuery(sql: string, maxRows: number = 100): { columns: string[]; rows: any[][]; rowCount: number; truncated: boolean } {
   const database = getDb();
   

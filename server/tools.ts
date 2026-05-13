@@ -236,6 +236,56 @@ SQL: SELECT d.name, d.budget, SUM(e.salary * 12) AS annual_salary_cost, ROUND(SU
 2. 销售额 TOP 客户: SELECT c.name, SUM(o.total_amount) AS total FROM orders o JOIN customers c ON o.customer_id = c.id WHERE o.status != '已取消' GROUP BY c.id ORDER BY total DESC LIMIT 10
 3. 业绩 TOP 销售: SELECT e.name, COUNT(*) AS order_count, SUM(o.total_amount) AS total_sales FROM orders o JOIN employees e ON o.employee_id = e.id WHERE o.status != '已取消' GROUP BY e.id ORDER BY total_sales DESC LIMIT 10`,
     },
+    {
+      term: '考勤分析',
+      aliases: ['出勤', '打卡', '迟到', '早退', '旷工', '工时'],
+      content: `考勤数据在 attendance 表中，每天每名员工一条记录
+字段说明：employee_id（员工）、date（日期）、check_in（上班打卡）、check_out（下班打卡）、status（正常/迟到/早退/旷工/请假）、work_hours（工时）
+常见分析：
+- 部门出勤率: SELECT d.name, COUNT(CASE WHEN a.status='正常' THEN 1 END) AS normal, COUNT(*) AS total, ROUND(COUNT(CASE WHEN a.status='正常' THEN 1 END)*100.0/COUNT(*),1) AS rate FROM attendance a JOIN employees e ON a.employee_id=e.id JOIN departments d ON e.department_id=d.id GROUP BY d.name
+- 月度迟到统计: SELECT e.name, COUNT(*) AS late_count FROM attendance a JOIN employees e ON a.employee_id=e.id WHERE a.status='迟到' GROUP BY e.id ORDER BY late_count DESC LIMIT 10
+- 平均工时: SELECT e.name, ROUND(AVG(a.work_hours),1) AS avg_hours FROM attendance a JOIN employees e ON a.employee_id=e.id WHERE a.work_hours > 0 GROUP BY e.id ORDER BY avg_hours ASC LIMIT 10`,
+    },
+    {
+      term: '绩效考核',
+      aliases: ['KPI', '绩效', '评级', '绩效奖金'],
+      content: `绩效考核在 performance 表中，每季度每人一条
+字段说明：employee_id、period（如"2024-Q1"）、kpi_score（0~100分）、rating（S/A/B/C/D）、bonus（绩效奖金）、review_by（评审人）、comment（评语）
+评级含义：S(卓越) / A(优秀) / B(合格) / C(待改进) / D(不合格)
+常见分析：
+- 部门绩效分布: SELECT d.name, p.rating, COUNT(*) AS count FROM performance p JOIN employees e ON p.employee_id=e.id JOIN departments d ON e.department_id=d.id GROUP BY d.name, p.rating
+- 高绩效员工: SELECT e.name, d.name AS dept, p.kpi_score, p.bonus FROM performance p JOIN employees e ON p.employee_id=e.id JOIN departments d ON e.department_id=d.id WHERE p.rating='S' ORDER BY p.kpi_score DESC
+- 季度绩效趋势: SELECT period, ROUND(AVG(kpi_score),1) AS avg_score FROM performance GROUP BY period ORDER BY period`,
+    },
+    {
+      term: '合同管理',
+      aliases: ['合同', '签约', '合同金额', '到期'],
+      content: `客户合同在 contracts 表中
+字段说明：customer_id（客户）、contract_no（合同编号）、amount（合同金额）、start_date/end_date（有效期）、status（执行中/已完成/已终止）、sign_employee_id（签约负责人）
+常见分析：
+- 合同总额: SELECT SUM(amount) AS total FROM contracts WHERE status='执行中'
+- 即将到期合同: SELECT c.name, ct.contract_no, ct.end_date, ct.amount FROM contracts ct JOIN customers c ON ct.customer_id=c.id WHERE ct.status='执行中' AND ct.end_date <= date('now', '+30 days') ORDER BY ct.end_date
+- 客户合同统计: SELECT c.name, c.level, COUNT(ct.id) AS contract_count, SUM(ct.amount) AS total_amount FROM contracts ct JOIN customers c ON ct.customer_id=c.id GROUP BY c.id ORDER BY total_amount DESC LIMIT 10`,
+    },
+    {
+      term: '供应商管理',
+      aliases: ['供应商', '供货商', '采购', '合作'],
+      content: `供应商在 suppliers 表中，产品通过 supplier_id 关联
+字段说明：name、contact、phone、city、category（品类）、cooperation_start（合作开始时间）、rating（1~5星）、status（合作中/暂停/终止）
+常见分析：
+- 供应商评级分布: SELECT rating, COUNT(*) AS count FROM suppliers GROUP BY rating ORDER BY rating DESC
+- 各品类供应商: SELECT category, COUNT(*) AS count FROM suppliers WHERE status='合作中' GROUP BY category
+- 供应商产品数量: SELECT s.name, COUNT(p.id) AS product_count FROM suppliers s LEFT JOIN products p ON s.id=p.supplier_id GROUP BY s.id ORDER BY product_count DESC`,
+    },
+    {
+      term: '库存流水',
+      aliases: ['入库', '出库', '盘点', '库存变动'],
+      content: `库存流水在 inventory_logs 表中，记录所有库存变动
+字段说明：product_id、type（入库/出库/盘点调整）、quantity（变动数量，正数入库负数出库）、reference（关联单号）、operator（操作人）、created_at
+常见分析：
+- 产品出入库统计: SELECT p.name, SUM(CASE WHEN il.type='入库' THEN il.quantity ELSE 0 END) AS total_in, SUM(CASE WHEN il.type='出库' THEN ABS(il.quantity) ELSE 0 END) AS total_out FROM inventory_logs il JOIN products p ON il.product_id=p.id GROUP BY p.id ORDER BY total_out DESC LIMIT 10
+- 月度入库趋势: SELECT strftime('%Y-%m', il.created_at) AS month, SUM(CASE WHEN il.type='入库' THEN il.quantity ELSE 0 END) AS inbound FROM inventory_logs il GROUP BY month ORDER BY month`,
+    },
   ];
 }
 
